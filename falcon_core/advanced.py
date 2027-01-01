@@ -52,7 +52,7 @@ def _event_id(event: dict[str, Any]) -> int:
         return 0
 
 
-def _finding(number: int, severity: str, code: str,
+def _finding(number: int, severity: str, code: str, summary: str,
              details: dict[str, Any] | None = None) -> ShieldFinding:
     return ShieldFinding(number, severity, code, summary, details or {})
 
@@ -151,7 +151,7 @@ def _credential(data):
 
 def _authentication(data):
     events = data["authentication_events"]
-    failed = sum(int(e.get("event_id", 0)) == 4625 for e in events)
+    failed = sum(_event_id(e) == 4625 for e in events)
     successful = sum(int(e.get("event_id", 0)) == 4624 for e in events)
     f = _finding(17, "informational", "authentication.logon_summary",
         f"Summarized {successful} successful and {failed} failed Windows logon events.",
