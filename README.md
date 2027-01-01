@@ -24,11 +24,25 @@ Implemented read-only capabilities:
 - Intrusion Shield: summarizes connection counts and endpoint fan-out. These are descriptive observations, not intrusion verdicts.
 - Behavior Shield: scores supplied indicator keys; it is not an autonomous sensor or trained model.
 - Blackbox Shield: reads the shared local JSONL event store.
+- Malware Shield: SHA-256 hashes at most 256 explicitly selected running-process executable paths, with a 256 MiB per-file limit. No malware verdict is possible without a trusted hash set.
+- Trojan Shield: flags selected executable paths in common user-writable folders for review only; location is not a malware verdict.
+- Rootkit Shield: reviews driver service path metadata for missing/non-standard paths; no kernel memory inspection or rootkit verdict.
+- Script Shield: inventories selected script-capable process hosts by executable name; command lines and script contents are not collected.
+- Ransomware Shield: evaluates supplied file-activity event batches using a conservative burst heuristic; a live filesystem event collector is not yet wired into the CLI.
+- Credential, Authentication, Session, and Escalation Shields: summarize explicitly supplied Windows audit-event records; event-log collection and audit-policy validation are not yet wired into the CLI.
+- Zero-Day and Exploit Shields: analyze supplied behavior/mitigation signals; no zero-day or exploit prevention claim.
+- Lateral Movement Shield: correlates local connections with supplied remote-logon events; current CLI lacks the authentication-event collector.
+- Deception Shield: evaluates supplied decoy-access events; decoy deployment/monitoring is not yet implemented.
+- Tamper Shield: verifies explicit SHA-256 manifests; trusted manifest creation/protection is not yet implemented.
+- Containment Shield: creates approval-required action proposals only; it does not execute them.
+- Backup Shield: verifies explicit backup file manifests; it does not create backups.
+- Recovery Shield: reports supplied recovery-readiness checks; it does not restore systems.
+- Advanced shields return needs_input when their required telemetry is absent. This is not a clean verdict.
 - Explicit collector errors and not_implemented states; no fake detections.
 
 All system and network telemetry is collected on demand by --check-shields, not continuously. Windows permissions and edition differences may limit collector visibility. DNS cache data, process metadata, and driver paths can be sensitive; keep output and logs private. No system or network configuration is changed.
 
-The process monitor uses periodic polling and can miss short-lived processes. Persistence inventory does not yet enumerate scheduled tasks, services, WMI subscriptions, or every persistence location. The system signature check covers only three selected binaries and does not compare against a trusted hash baseline.
+The process monitor uses periodic polling and can miss short-lived processes. Persistence inventory does not yet enumerate scheduled tasks, services, WMI subscriptions, or every persistence location. The system signature check covers only three selected binaries and does not compare against a trusted hash baseline. The selected-process file hashing is an inventory, not a complete antivirus scan.
 
 ## Run on Windows
 
