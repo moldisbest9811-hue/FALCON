@@ -152,7 +152,7 @@ def _credential(data):
 def _authentication(data):
     events = data["authentication_events"]
     failed = sum(_event_id(e) == 4625 for e in events)
-    successful = sum(int(e.get("event_id", 0)) == 4624 for e in events)
+    successful = sum(_event_id(e) == 4624 for e in events)
     f = _finding(17, "informational", "authentication.logon_summary",
         f"Summarized {successful} successful and {failed} failed Windows logon events.",
         {"successful_logons": successful, "failed_logons": failed})
@@ -161,7 +161,7 @@ def _authentication(data):
 
 def _session(data):
     events = data["session_events"]
-    relevant = [e for e in events if int(e.get("event_id", 0)) in {21, 22, 23, 24, 25, 40}]
+    relevant = [e for e in events if _event_id(e) in {21, 22, 23, 24, 25, 40}]
     f = _finding(18, "informational", "session.remote_session_summary",
         f"Received {len(relevant)} Remote Desktop session lifecycle events.",
         {"event_count": len(relevant)})
@@ -170,7 +170,7 @@ def _session(data):
 
 def _escalation(data):
     events = data["privilege_events"]
-    special = [e for e in events if int(e.get("event_id", 0)) in {4672, 4673, 4674}]
+    special = [e for e in events if _event_id(e) in {4672, 4673, 4674}]
     f = _finding(19, "informational", "privilege.audit_event_summary",
         f"Received {len(special)} special-privilege use audit events; these require account/process context.",
         {"event_count": len(special)})
@@ -198,7 +198,7 @@ def _exploit(data):
 def _lateral(data):
     connections = data["network_connections"]
     auth = data.get("authentication_events", [])
-    remote_logons = [e for e in auth if int(e.get("event_id", 0)) == 4624 and
+    remote_logons = [e for e in auth if _event_id(e) == 4624 and
                      str(e.get("logon_type", "")) in {"3", "10"}]
     remote_ports = {445, 3389, 5985, 5986}
     candidates = [c for c in connections if c.get("remote_port") in remote_ports and c.get("remote_address")]
