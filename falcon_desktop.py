@@ -3,12 +3,9 @@ from __future__ import annotations
 
 import os
 import queue
-import subprocess
-import sys
 import threading
 import time
 import tempfile
-from pathlib import Path as _PathAlias
 from collections import deque
 from pathlib import Path
 import tkinter as tk
@@ -279,7 +276,7 @@ class FalconDesktop:
         y.pack(side="right", fill="y", pady=8)
         for shield, state in self.manager.inventory():
             result = self.last_results.get(shield.number)
-            status = result.execution_status.upper() if result else ("MODULE READY" if state == "partial" else "PLANNED")
+            status = result.execution_status.upper() if result else ("NOT CHECKED" if state == "partial" else "PLANNED")
             tree.insert("", "end", values=(f"{shield.number:02d}", shield.name,
                        shield.domain.upper(), status, shield.purpose))
         self._section(self.content, "IMPLEMENTATION TRANSPARENCY")
