@@ -17,6 +17,7 @@ from falcon_core.file_monitor import FileActivityTracker, LabFileMonitor
 from falcon_core.shield_framework import ShieldContext
 from falcon_core.shield_modules import build_default_manager
 from falcon_core.windows import collect_process_inventory
+from falcon_core.scanner import quick_scan, smart_scan
 
 APP_NAME = "FALCON"
 BG = "#080d16"
@@ -207,6 +208,8 @@ class FalconDesktop:
         actions = tk.Frame(hero, bg=PANEL)
         actions.pack(side="right", padx=10)
         self._button(actions, "▶  RUN SECURITY CHECK", self._run_check, True).pack(fill="x", pady=5)
+        self._button(actions, "⚡  QUICK SCAN", lambda: self._run_scan("quick"), True).pack(fill="x", pady=5)
+        self._button(actions, "◈  SMART SCAN", lambda: self._run_scan("smart")).pack(fill="x", pady=5)
         self.monitor_button = self._button(actions, "◉  START LIVE MONITORING",
                                            self._toggle_monitor)
         self.monitor_button.pack(fill="x", pady=5)
@@ -349,6 +352,52 @@ class FalconDesktop:
         self.status_dot.config(text="●  CHECK RUNNING", fg=CYAN)
         threading.Thread(target=self._check_worker, daemon=True).start()
 
+    def _run_scan(self, scan_type):
+        if getattr(self, "_scanning", False):
+            return
+        self._scanning = True
+        self.status_dot.config(text=f"●  {scan_type.upper()} SCAN RUNNING", fg=CYAN)
+        threading.Thread(target=self._scan_worker, args=(scan_type,), daemon=True).start()
+
+    def _scan_worker(self, scan_type):
+        try:
+            result = quick_scan() if scan_type == "quick" else smart_scan()
+            self.store.append(SecurityEvent(
+                event_type=f"scan.{scan_type}.complete", source="falcon_scanner",
+                summary=f"{scan_type.title()} scan completed with {len(result['findings'])} review indicator(s).",
+                details={"roots_checked": result.get("roots_checked", []),
+                         "processes_reviewed": result.get("processes_reviewed"),
+                         "findings": result["findings"], "read_only": True}))
+            self.root.after(0, lambda result=result: self._scan_complete(result))
+        except Exception as exc:
+            reason = type(exc).__name__
+            self.root.after(0, lambda reason=reason: self._scan_failed(reason))
+
+    def _scan_complete(self, result):
+        self._scanning = False
+        findings = result.get("findings", [])
+        scan_type = result.get("scan_type", "security")
+        self.status_dot.config(text=f"●  {scan_type.upper()} SCAN COMPLETE", fg=GREEN)
+        if findings:
+            lines = [f"Potentially suspicious indicators: {len(findings)}", "",
+                     "FALCON has not confirmed these items are malware.", ""]
+            for item in findings[:12]:
+                lines.append(f"• {item.get('kind', 'indicator')}: {item.get('path', 'unknown path')}")
+                lines.append(f"  {item.get('explanation', 'Review this item.')}")
+            if len(findings) > 12:
+                lines.append(f"\n...and {len(findings) - 12} more indicator(s).")
+            messagebox.showwarning("THREATS DETECTED", "\n".join(lines))
+        else:
+            messagebox.showinfo("FALCON scan complete",
+                "No suspicious indicators were found in the locations and metadata FALCON checked. This is not proof that the device is clean.")
+        if self.current_page == "Event Log":
+            self._refresh_logs()
+
+    def _scan_failed(self, reason):
+        self._scanning = False
+        self.status_dot.config(text="●  SCAN FAILED", fg=RED)
+        messagebox.showerror("FALCON scan failed", f"Scan could not complete ({reason}).")
+
     def _check_worker(self):
         try:
             data = collect_readonly_context()
@@ -464,6 +513,12 @@ class FalconDesktop:
                     self._append_activity(row)
                 if event.event_type == "ransomware.suspected_activity":
                     self.status_dot.config(text="●  REVIEW ALERT", fg=RED)
+                    messagebox.showwarning(
+                        "THREATS DETECTED",
+                        "FALCON detected a rapid burst of file activity in its dedicated lab folder.\n\n"
+                        "This is a behavioral warning, not proof of ransomware. Review the event timeline; "
+                        "FALCON has not blocked or changed any files."
+                    )
         except queue.Empty:
             pass
         self.root.after(250, self._poll_events)
