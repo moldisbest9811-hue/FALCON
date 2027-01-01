@@ -45,7 +45,14 @@ def scan_selected_files(paths: list[str], trusted_hashes: set[str] | None = None
     return results
 
 
-def _finding(number: int, severity: str, code: str, summary: str,
+def _event_id(event: dict[str, Any]) -> int:
+    try:
+        return int(event.get("event_id", 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _finding(number: int, severity: str, code: str,
              details: dict[str, Any] | None = None) -> ShieldFinding:
     return ShieldFinding(number, severity, code, summary, details or {})
 
@@ -135,7 +142,7 @@ def _script(data):
 
 def _credential(data):
     events = data["credential_events"]
-    relevant = [e for e in events if int(e.get("event_id", 0)) in {4656, 4663, 4673, 4674}]
+    relevant = [e for e in events if _event_id(e) in {4656, 4663, 4673, 4674}]
     f = _finding(16, "informational", "credential.audit_event_inventory",
         f"Received {len(relevant)} credential-sensitive object/privilege audit events; event presence alone is not proof of credential theft.",
         {"event_count": len(relevant), "audit_policy_dependent": True})
@@ -190,7 +197,7 @@ def _exploit(data):
 
 def _lateral(data):
     connections = data["network_connections"]
-    auth = data["authentication_events"]
+    auth = data.get("authentication_events", [])
     remote_logons = [e for e in auth if int(e.get("event_id", 0)) == 4624 and
                      str(e.get("logon_type", "")) in {"3", "10"}]
     remote_ports = {445, 3389, 5985, 5986}
@@ -218,7 +225,7 @@ def _tamper(data):
             actual = hash_file(path)["sha256"].lower()
             if actual != wanted:
                 mismatches.append({"path": path, "expected": wanted, "actual": actual})
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, TypeError) as exc:
             mismatches.append({"path": path, "error": type(exc).__name__})
     f = _finding(26, "high" if mismatches else "informational", "tamper.manifest_verification",
         f"Verified {len(expected)} manifest entries; {len(mismatches)} mismatches or unreadable files require review.",
@@ -245,7 +252,7 @@ def _backup(data):
             checked += 1
             if actual != str(item.get("sha256", "")).lower():
                 failed.append(item["path"])
-        except (OSError, ValueError, KeyError):
+        except (OSError, ValueError, KeyError, TypeError):
             failed.append(item.get("path", "<missing path>"))
     f = _finding(29, "high" if failed else "informational", "backup.integrity_check",
         f"Checked {checked} backup files; {len(failed)} missing, unreadable, oversized, or mismatched entries.",
