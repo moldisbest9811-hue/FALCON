@@ -1,41 +1,33 @@
 from falcon_core.events import JsonlEventStore, SecurityEvent
-from falcon_core.shield_framework import ShieldContext, ShieldManager
+from falcon_core.network import parse_arp_table, summarize_connection_patterns
+from falcon_core.shield_framework import ShieldContext
 from falcon_core.shield_modules import build_default_manager
-from falcon_core.shields import SHIELDS
-
 
 def test_default_manager_registers_all_30_shields():
     manager = build_default_manager()
     assert manager.count == 30
-    assert [shield.number for shield, _status in manager.inventory()] == list(range(1, 31))
-
+    assert [s.number for s, _ in manager.inventory()] == list(range(1, 31))
 
 def test_unimplemented_shield_is_explicit_not_fake_detection():
     result = build_default_manager().run(6)
     assert result.execution_status == "not_implemented"
     assert not result.findings
 
-
 def test_process_shield_uses_supplied_inventory_without_platform_access():
-    inventory = [{"pid": 10, "name": "example.exe"}]
-    result = build_default_manager().run(1, ShieldContext({"process_inventory": inventory}))
+    result = build_default_manager().run(1, ShieldContext({"process_inventory": [{"pid": 10}]}))
     assert result.execution_status == "completed"
     assert result.findings[0].details["process_count"] == 1
 
-
 def test_persistence_shield_reports_inventory_without_changing_it():
-    entries = [{"kind": "registry", "name": "Example", "location": "HKCU Run"}]
-    result = build_default_manager().run(20, ShieldContext({"startup_entries": entries}))
+    result = build_default_manager().run(20, ShieldContext({"startup_entries": [{"name": "Example"}]}))
     assert result.execution_status == "completed"
     assert result.findings[0].details["entry_count"] == 1
-
 
 def test_behavior_shield_uses_explainable_evidence():
     result = build_default_manager().run(21, ShieldContext({"evidence": ["unsigned_binary"]}))
     assert result.execution_status == "completed"
     assert result.findings[0].details["score"] == 10
     assert "not a malware verdict" in result.findings[0].summary
-
 
 def test_blackbox_reads_shared_event_store(tmp_path):
     store = JsonlEventStore(tmp_path / "events.jsonl")
@@ -44,12 +36,44 @@ def test_blackbox_reads_shared_event_store(tmp_path):
     assert result.execution_status == "completed"
     assert result.findings[0].details["event_count"] == 1
 
-
 def test_unknown_shield_number_is_rejected():
+    try: build_default_manager().run(31)
+    except KeyError: pass
+    else: raise AssertionError("Unknown shield number should be rejected.")
+
+def test_arp_parser_only_returns_valid_ipv4_neighbor_rows():
+    sample = """Interface: 192.168.1.10 --- 0x8
+  Internet Address      Physical Address      Type
+  192.168.1.1           aa-bb-cc-dd-ee-ff     dynamic
+  999.1.1.1             aa-bb-cc-dd-ee-00     dynamic
+  192.168.1.2           invalid               dynamic
+"""
+    assert parse_arp_table(sample) == [
+        {"ip_address": "192.168.1.1", "mac_address": "aa-bb-cc-dd-ee-ff", "type": "dynamic"}]
+
+def test_connection_summary_is_descriptive_and_groups_by_pid():
+    rows = [
+        {"pid": 10, "remote_address": "203.0.113.1", "remote_port": 443},
+        {"pid": 10, "remote_address": "203.0.113.2", "remote_port": 443},
+        {"pid": 20, "remote_address": None, "remote_port": None},
+    ]
+    assert summarize_connection_patterns(rows) == {
+        "connection_count": 3, "remote_endpoint_count": 2,
+        "process_count_with_remote_connections": 1,
+        "highest_remote_endpoint_count_for_one_process": 2}
+
+def test_network_shields_use_supplied_read_only_inventory():
     manager = build_default_manager()
-    try:
-        manager.run(31)
-    except KeyError:
-        pass
-    else:
-        raise AssertionError("Unknown shield number should be rejected.")
+    context = ShieldContext({
+        "firewall_profiles": [{"Name": "Domain", "Enabled": True}],
+        "dns_cache": [{"Entry": "example.test"}],
+        "network_connections": [{"pid": 12, "remote_address": "203.0.113.4", "remote_port": 443}],
+        "local_devices": [{"ip_address": "192.168.1.1"}],
+    })
+    for number in (11, 12, 13, 15):
+        result = manager.run(number, context)
+        assert result.execution_status == "completed"
+        assert result.findings[0].details["record_count"] == 1
+    intrusion = manager.run(14, context)
+    assert intrusion.execution_status == "completed"
+    assert "not an intrusion verdict" in intrusion.findings[0].summary
