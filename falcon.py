@@ -80,10 +80,14 @@ def main():
             print(f"[COLLECTOR WARNING] {key}: {error}")
         context = ShieldContext(data)
         for number in range(1, 31):
-            result = manager.run(number, context)
-            print(f"[{result.execution_status.upper()}] {number:02d} {result.shield.name}: {result.message}")
-            for finding in result.findings:
-                print(f"  - {finding.severity.upper()}: {finding.summary}")
+            try:
+                result = manager.run(number, context)
+                print(f"[{result.execution_status.upper()}] {number:02d} {result.shield.name}: {result.message}")
+                for finding in result.findings:
+                    print(f"  - {finding.severity.upper()}: {finding.summary}")
+            except Exception as exc:
+                shield = manager.get(number).shield
+                print(f"[ERROR] {number:02d} {shield.name}: shield failed safely ({type(exc).__name__}); remaining shields will continue.")
         return 0
     if os.name != "nt": parser.error("The current process collector requires Windows.")
     if args.snapshot:
