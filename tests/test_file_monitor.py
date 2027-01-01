@@ -37,10 +37,11 @@ def test_default_tracker_uses_short_detection_window_and_reports_operation_count
     tracker = FileActivityTracker()
     assert tracker.window_seconds == 10.0
     tracker.add("write", "a.txt", now=100.0)
-    tracker.add("modify", "a.txt", now=100.1)
-    snapshot = tracker.recent()
-    assert len(snapshot) == 2
-    assert {row["operation"] for row in snapshot} == {"write", "modify"}
+    snapshot, _ = tracker.add("modify", "a.txt", now=100.1)
+    assert snapshot["event_count"] == 2
+    assert snapshot["operation_counts"] == {
+        "write": 1, "modify": 1, "rename": 0, "delete": 0
+    }
 
 
 def test_alert_has_evidence_counts_and_cooldown():
