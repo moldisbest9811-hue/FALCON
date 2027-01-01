@@ -71,7 +71,7 @@ class EvidenceShield:
         self.detector = detector
 
     def run(self, context: ShieldContext) -> ShieldRunResult:
-        if self.required_key not in context.data:
+        if self.required_key not in context.data or context.data.get(self.required_key) is None:
             return _need(self.shield.number, self.required_key)
         findings, message = self.detector(context.data)
         return ShieldRunResult(self.shield, "completed", tuple(findings), message)
