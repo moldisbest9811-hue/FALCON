@@ -513,6 +513,12 @@ class FalconDesktop:
                     self._append_activity(row)
                 if event.event_type == "ransomware.suspected_activity":
                     self.status_dot.config(text="●  REVIEW ALERT", fg=RED)
+                    messagebox.showwarning(
+                        "THREATS DETECTED",
+                        "FALCON detected a rapid burst of file activity in its dedicated lab folder.\n\n"
+                        "This is a behavioral warning, not proof of ransomware. Review the event timeline; "
+                        "FALCON has not blocked or changed any files."
+                    )
         except queue.Empty:
             pass
         self.root.after(250, self._poll_events)
