@@ -10,8 +10,9 @@ def test_registry_has_30_unique_shields():
     assert len({item.name for item in SHIELDS}) == 30
 
 
-def test_registry_marks_unimplemented_features_as_planned():
-    assert get_shield(6).status is ShieldStatus.PLANNED
+def test_registry_marks_incomplete_features_as_partial():
+    assert get_shield(6).status is ShieldStatus.PARTIAL
+    assert get_shield(7).status is ShieldStatus.PARTIAL
     assert get_shield(1).status is ShieldStatus.PARTIAL
     assert set(shields_by_domain()) == {"system", "malware", "network", "identity", "behavior", "recovery"}
 
