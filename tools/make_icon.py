@@ -38,6 +38,6 @@ def render(size: int) -> Image.Image:
               fill=(0, 178, 255, 255))
     return image
 
-frames = [render(n) for n in (256, 128, 64, 48, 32, 16)]
-frames[0].save(OUT, format="ICO", sizes=[(n, n) for n in (256, 128, 64, 48, 32, 16)])
+base = render(256)
+base.save(OUT, format="ICO", sizes=[(n, n) for n in (256, 128, 64, 48, 32, 16)])
 print(f"Created {OUT}")
