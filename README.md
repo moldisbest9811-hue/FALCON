@@ -72,3 +72,8 @@ See docs/SHIELD_ARCHITECTURE.md.
 - Test with benign simulations in an isolated virtual machine.
 
 FALCON is not a complete antivirus or EDR product and does not guarantee protection against compromise. Registered modules are not necessarily implemented.
+
+
+### Windows audit telemetry
+
+FALCON can query a bounded, recent window of Windows Security and Remote Desktop session event metadata. It retains event IDs, timestamps, log names, and logon type only; it does not retain event messages, usernames, command lines, or credential material. Collection depends on Windows audit policy, event-log availability, and the current account's permissions. Missing or inaccessible logs produce `needs_input`/collector warnings rather than a clean security verdict.
