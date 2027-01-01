@@ -2,12 +2,15 @@
 from __future__ import annotations
 import argparse, json, os
 from pathlib import Path
+from falcon_core.advanced import scan_selected_files
 from falcon_core.events import JsonlEventStore
 from falcon_core.monitor import monitor_processes
 from falcon_core.network import collect_connections, collect_dns_cache, collect_firewall_profiles, collect_local_devices
 from falcon_core.system import collect_current_token_elevation, collect_kernel_drivers, collect_process_memory, collect_system_file_signatures
 from falcon_core.shield_framework import ShieldContext
 from falcon_core.shield_modules import build_default_manager
+from falcon_core.persistence import collect_startup_entries
+from falcon_core.windows import collect_process_inventory
 
 def project_paths():
     root = Path(__file__).resolve().parent
@@ -15,6 +18,16 @@ def project_paths():
 
 def collect_readonly_context():
     context, errors = {}, {}
+    try:
+        context["process_inventory"] = collect_process_inventory()
+        executable_paths = sorted({p["exe"] for p in context["process_inventory"] if p.get("exe")})
+        context["file_scan_records"] = scan_selected_files(executable_paths)
+    except Exception as exc:
+        errors["process_inventory"] = f"{type(exc).__name__}: {exc}"
+    try:
+        context["startup_entries"] = collect_startup_entries()
+    except Exception as exc:
+        errors["startup_entries"] = f"{type(exc).__name__}: {exc}"
     collectors = {
         "network_connections": collect_connections,
         "firewall_profiles": collect_firewall_profiles,
