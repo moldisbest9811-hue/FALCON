@@ -1,17 +1,11 @@
-"""Catalog of FALCON's planned defensive shields.
-
-A catalog entry is not a claim that the capability is implemented. Statuses
-make that distinction explicit and keep the roadmap honest.
-"""
+"""Catalog of FALCON's planned defensive shields."""
 from dataclasses import dataclass
 from enum import Enum
-
 
 class ShieldStatus(str, Enum):
     ACTIVE = "active"
     PARTIAL = "partial"
     PLANNED = "planned"
-
 
 @dataclass(frozen=True)
 class Shield:
@@ -20,7 +14,6 @@ class Shield:
     domain: str
     purpose: str
     status: ShieldStatus = ShieldStatus.PLANNED
-
 
 SHIELDS: tuple[Shield, ...] = (
     Shield(1, "Process Shield", "system", "Observe process creation and metadata.", ShieldStatus.PARTIAL),
@@ -33,11 +26,11 @@ SHIELDS: tuple[Shield, ...] = (
     Shield(8, "Trojan Shield", "malware", "Correlate software identity, provenance, and behavior."),
     Shield(9, "Rootkit Shield", "malware", "Identify inconsistencies and suspicious driver or kernel indicators."),
     Shield(10, "Script Shield", "malware", "Analyze supported script-host activity and suspicious execution patterns."),
-    Shield(11, "Firewall Shield", "network", "Audit Windows Firewall state and unexpected rule changes."),
-    Shield(12, "DNS Shield", "network", "Identify known-bad destinations and anomalous DNS behavior."),
-    Shield(13, "Connection Shield", "network", "Associate network connections with local processes."),
-    Shield(14, "Intrusion Shield", "network", "Detect suspicious connection patterns and network activity."),
-    Shield(15, "Device Shield", "network", "Inventory devices on networks the operator is authorized to monitor."),
+    Shield(11, "Firewall Shield", "network", "Audit Windows Firewall state and unexpected rule changes.", ShieldStatus.PARTIAL),
+    Shield(12, "DNS Shield", "network", "Identify known-bad destinations and anomalous DNS behavior.", ShieldStatus.PARTIAL),
+    Shield(13, "Connection Shield", "network", "Associate network connections with local processes.", ShieldStatus.PARTIAL),
+    Shield(14, "Intrusion Shield", "network", "Detect suspicious connection patterns and network activity.", ShieldStatus.PARTIAL),
+    Shield(15, "Device Shield", "network", "Inventory devices on networks the operator is authorized to monitor.", ShieldStatus.PARTIAL),
     Shield(16, "Credential Shield", "identity", "Detect indicators of unauthorized access to credential resources."),
     Shield(17, "Authentication Shield", "identity", "Analyze Windows authentication and logon events."),
     Shield(18, "Session Shield", "identity", "Monitor unexpected local and remote session activity."),
@@ -55,18 +48,12 @@ SHIELDS: tuple[Shield, ...] = (
     Shield(30, "Recovery Shield", "recovery", "Guide restoration and post-incident validation."),
 )
 
-
 def get_shield(number: int) -> Shield:
-    """Return a shield by its stable number."""
     for shield in SHIELDS:
-        if shield.number == number:
-            return shield
+        if shield.number == number: return shield
     raise KeyError(f"Unknown FALCON shield number: {number}")
 
-
 def shields_by_domain() -> dict[str, tuple[Shield, ...]]:
-    """Group the catalog by domain without changing its stable ordering."""
     domains: dict[str, list[Shield]] = {}
-    for shield in SHIELDS:
-        domains.setdefault(shield.domain, []).append(shield)
+    for shield in SHIELDS: domains.setdefault(shield.domain, []).append(shield)
     return {name: tuple(items) for name, items in domains.items()}
