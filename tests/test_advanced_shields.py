@@ -93,3 +93,12 @@ def test_recovery_shield_reports_unconfirmed_checks_without_restoring():
     }))
     assert result.findings[0].details["restore_performed"] is False
     assert result.findings[0].details["unconfirmed"] == ["restore_tested"]
+
+
+def test_lateral_movement_handles_unavailable_authentication_collector():
+    result = build_advanced_shields()[24].run(ShieldContext({
+        "network_connections": [],
+        "authentication_events": None,
+    }))
+    assert result.execution_status == "completed"
+    assert result.findings[0].details == {"candidate_connections": 0, "remote_logon_events": 0}
