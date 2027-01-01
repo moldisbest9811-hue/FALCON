@@ -29,9 +29,9 @@ Implemented read-only capabilities:
 - Rootkit Shield: reviews driver service path metadata for missing/non-standard paths; no kernel memory inspection or rootkit verdict.
 - Script Shield: inventories selected script-capable process hosts by executable name; command lines and script contents are not collected.
 - Ransomware Shield: evaluates supplied file-activity event batches using a conservative burst heuristic; a live filesystem event collector is not yet wired into the CLI.
-- Credential, Authentication, Session, and Escalation Shields: summarize explicitly supplied Windows audit-event records; event-log collection and audit-policy validation are not yet wired into the CLI.
+- Credential, Authentication, Session, and Escalation Shields: query a bounded recent window of Windows Security and Remote Desktop session event metadata. Collection depends on audit policy, log availability, and permissions; messages and usernames are not retained.
 - Zero-Day and Exploit Shields: analyze supplied behavior/mitigation signals; no zero-day or exploit prevention claim.
-- Lateral Movement Shield: correlates local connections with supplied remote-logon events; current CLI lacks the authentication-event collector.
+- Lateral Movement Shield: correlates local connections with collected remote-logon metadata; this remains a candidate indicator, not proof of lateral movement.
 - Deception Shield: evaluates supplied decoy-access events; decoy deployment/monitoring is not yet implemented.
 - Tamper Shield: verifies explicit SHA-256 manifests; trusted manifest creation/protection is not yet implemented.
 - Containment Shield: creates approval-required action proposals only; it does not execute them.
