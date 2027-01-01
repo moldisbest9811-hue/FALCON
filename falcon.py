@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse, json, os
 from pathlib import Path
 from falcon_core.advanced import scan_selected_files
+from falcon_core.audit import collect_windows_audit_events
 from falcon_core.events import JsonlEventStore
 from falcon_core.monitor import monitor_processes
 from falcon_core.network import collect_connections, collect_dns_cache, collect_firewall_profiles, collect_local_devices
@@ -44,6 +45,15 @@ def collect_readonly_context():
         except Exception as exc:
             context[key] = None
             errors[key] = f"{type(exc).__name__}: {exc}"
+    try:
+        audit_data = collect_windows_audit_events()
+        for key in ("authentication_events", "credential_events", "privilege_events", "session_events"):
+            context[key] = audit_data.get(key)
+        errors.update(audit_data.get("collector_errors", {}))
+    except Exception as exc:
+        for key in ("authentication_events", "credential_events", "privilege_events", "session_events"):
+            context[key] = None
+        errors["windows_audit_events"] = f"{type(exc).__name__}: {exc}"
     context["collector_errors"] = errors
     return context
 
