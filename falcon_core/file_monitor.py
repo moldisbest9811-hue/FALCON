@@ -19,7 +19,7 @@ from .events import JsonlEventStore, SecurityEvent
 
 class FileActivityTracker:
     """Rolling-window file activity heuristic with a one-alert cooldown."""
-    def __init__(self, window_seconds: float = 60.0,
+    def __init__(self, window_seconds: float = 10.0,
                  event_threshold: int = 20, path_threshold: int = 15,
                  cooldown_seconds: float = 60.0) -> None:
         if window_seconds <= 0 or event_threshold < 1 or path_threshold < 1:
@@ -43,6 +43,8 @@ class FileActivityTracker:
             relevant = [(op, path) for _, op, path in self._events
                         if op in {"write", "modify", "rename", "delete"}]
             distinct = {path for _, path in relevant}
+            counts = {name: sum(1 for op, _ in relevant if op == name)
+                      for name in ("write", "modify", "rename", "delete")}
             triggered = (len(relevant) >= self.event_threshold
                          and len(distinct) >= self.path_threshold
                          and stamp - self._last_alert >= self.cooldown_seconds)
@@ -52,6 +54,9 @@ class FileActivityTracker:
                 "event_count": len(relevant),
                 "distinct_paths": len(distinct),
                 "window_seconds": self.window_seconds,
+                "operation_counts": counts,
+                "rule_id": "FALCON-RW-001",
+                "severity": "medium" if triggered else "informational",
             }
             return snapshot, triggered
 
@@ -103,7 +108,8 @@ class _LabHandler(FileSystemEventHandler):
                 source="ransomware_shield",
                 summary="Rapid file-activity heuristic threshold crossed in the FALCON lab folder.",
                 details={**snapshot, "scope": "FALCON lab folder only",
-                         "process_attribution": "not available from filesystem events"},
+                         "process_attribution": "not available from filesystem events",
+                         "recommended_action": "Review the file timeline and identify the responsible process; FALCON has not blocked or changed anything."},
             )
             self.store.append(warning)
             if self.notify:
