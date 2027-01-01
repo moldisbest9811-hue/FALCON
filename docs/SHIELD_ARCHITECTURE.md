@@ -14,6 +14,10 @@ FALCON is Windows-first. Thirty shield modules share a common lifecycle and tele
 ## Current read-only modules
 
 - Process (1): process inventory, live polling, bounded ancestry.
+- Memory (2): per-process working-set and virtual-memory metadata. No process memory contents are read.
+- Kernel (3): Windows driver service metadata via CIM. No kernel memory inspection or driver verdict.
+- System Integrity (4): Authenticode metadata for three selected Windows binaries. No trusted hash baseline; not a complete integrity verdict.
+- Privilege (5): elevation state of the FALCON process token only.
 - Firewall (11): Windows Firewall profile state and default actions; no rules are changed.
 - DNS (12): local DNS client cache; no external lookups or reputation verdicts.
 - Connection (13): visible local TCP/UDP sockets associated with PID/process name.
@@ -23,13 +27,13 @@ FALCON is Windows-first. Thirty shield modules share a common lifecycle and tele
 - Behavior (21): explainable scoring of supplied indicator keys; no autonomous sensor or trained model.
 - Blackbox (28): read-only inspection of shared JSONL event store.
 
-The five network modules are partial. Network collection occurs on demand during --check-shields. Firewall and DNS checks use fixed, read-only PowerShell cmdlets. Connection inventory uses psutil and may be limited by Windows permissions. Device inventory parses arp.exe output and is only a cache snapshot, not a complete network inventory. DNS cache contents can be sensitive and are not written to the event log.
+System and network collectors run on demand during --check-shields. Windows may restrict process, driver, and socket visibility. The selected Authenticode checks cover only three binaries and do not compare hashes against a trusted baseline. Driver inventory describes service metadata; it does not prove a driver is safe or malicious. The privilege check describes only FALCON's own process token.
 
-Other shields remain explicit not_implemented placeholders.
+DNS cache, process metadata, and driver paths can be sensitive. Keep reports and logs private. Other shields remain explicit not_implemented placeholders.
 
 ## Safety boundaries
 
-- No packet injection, port scanning, remote probing, firewall modification, DNS modification, process termination, quarantine, or network isolation.
+- No process memory reading, packet injection, port scanning, remote probing, firewall modification, DNS modification, process termination, quarantine, or network isolation.
 - No disabling Microsoft Defender or other endpoint protection.
 - Collector failures are reported as unavailable, not as safe/clean.
 - Unknown signals are not silently classified as malicious.
