@@ -9,9 +9,9 @@ def test_default_manager_registers_all_30_shields():
     assert manager.count == 30
     assert [s.number for s, _ in manager.inventory()] == list(range(1, 31))
 
-def test_unimplemented_shield_is_explicit_not_fake_detection():
+def test_advanced_shield_requires_evidence_instead_of_claiming_clean():
     result = build_default_manager().run(6)
-    assert result.execution_status == "not_implemented"
+    assert result.execution_status == "needs_input"
     assert not result.findings
 
 def test_process_shield_uses_supplied_inventory_without_platform_access():
