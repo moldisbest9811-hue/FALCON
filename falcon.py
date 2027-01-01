@@ -4,9 +4,8 @@ import argparse, json, os
 from pathlib import Path
 from falcon_core.events import JsonlEventStore
 from falcon_core.monitor import monitor_processes
-from falcon_core.network import (
-    collect_connections, collect_dns_cache, collect_firewall_profiles, collect_local_devices,
-)
+from falcon_core.network import collect_connections, collect_dns_cache, collect_firewall_profiles, collect_local_devices
+from falcon_core.system import collect_current_token_elevation, collect_kernel_drivers, collect_process_memory, collect_system_file_signatures
 from falcon_core.shield_framework import ShieldContext
 from falcon_core.shield_modules import build_default_manager
 
@@ -14,14 +13,17 @@ def project_paths():
     root = Path(__file__).resolve().parent
     return root / "logs" / "falcon-events.jsonl", root
 
-def collect_network_context():
-    context = {}
-    errors = {}
+def collect_readonly_context():
+    context, errors = {}, {}
     collectors = {
         "network_connections": collect_connections,
         "firewall_profiles": collect_firewall_profiles,
         "dns_cache": collect_dns_cache,
         "local_devices": collect_local_devices,
+        "process_memory": collect_process_memory,
+        "kernel_drivers": collect_kernel_drivers,
+        "system_file_signatures": collect_system_file_signatures,
+        "token_elevation": collect_current_token_elevation,
     }
     for key, collector in collectors.items():
         try:
@@ -49,7 +51,7 @@ def main():
     if args.check_shields:
         if os.name != "nt": parser.error("Implemented Windows collectors require Windows.")
         print("FALCON SHIELD CHECK | READ-ONLY")
-        data = collect_network_context()
+        data = collect_readonly_context()
         data["event_store"] = store
         for key, error in data.get("collector_errors", {}).items():
             print(f"[COLLECTOR WARNING] {key}: {error}")
