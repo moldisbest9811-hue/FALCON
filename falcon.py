@@ -4,12 +4,33 @@ import argparse, json, os
 from pathlib import Path
 from falcon_core.events import JsonlEventStore
 from falcon_core.monitor import monitor_processes
+from falcon_core.network import (
+    collect_connections, collect_dns_cache, collect_firewall_profiles, collect_local_devices,
+)
 from falcon_core.shield_framework import ShieldContext
 from falcon_core.shield_modules import build_default_manager
 
 def project_paths():
     root = Path(__file__).resolve().parent
     return root / "logs" / "falcon-events.jsonl", root
+
+def collect_network_context():
+    context = {}
+    errors = {}
+    collectors = {
+        "network_connections": collect_connections,
+        "firewall_profiles": collect_firewall_profiles,
+        "dns_cache": collect_dns_cache,
+        "local_devices": collect_local_devices,
+    }
+    for key, collector in collectors.items():
+        try:
+            context[key] = collector()
+        except Exception as exc:
+            context[key] = None
+            errors[key] = f"{type(exc).__name__}: {exc}"
+    context["collector_errors"] = errors
+    return context
 
 def main():
     parser = argparse.ArgumentParser(description="FALCON read-only security monitor")
@@ -26,18 +47,20 @@ def main():
     log_path, _ = project_paths()
     store = JsonlEventStore(log_path)
     if args.check_shields:
-        if os.name != "nt":
-            parser.error("Implemented Windows collectors require Windows.")
+        if os.name != "nt": parser.error("Implemented Windows collectors require Windows.")
         print("FALCON SHIELD CHECK | READ-ONLY")
-        context = ShieldContext({"event_store": store})
+        data = collect_network_context()
+        data["event_store"] = store
+        for key, error in data.get("collector_errors", {}).items():
+            print(f"[COLLECTOR WARNING] {key}: {error}")
+        context = ShieldContext(data)
         for number in range(1, 31):
             result = manager.run(number, context)
             print(f"[{result.execution_status.upper()}] {number:02d} {result.shield.name}: {result.message}")
             for finding in result.findings:
                 print(f"  - {finding.severity.upper()}: {finding.summary}")
         return 0
-    if os.name != "nt":
-        parser.error("The current process collector requires Windows.")
+    if os.name != "nt": parser.error("The current process collector requires Windows.")
     if args.snapshot:
         from falcon_core.windows import collect_process_inventory
         print(json.dumps(collect_process_inventory(), indent=2))
