@@ -15,7 +15,7 @@ if not exist ".venv\Scripts\python.exe" (
 
 call ".venv\Scripts\activate.bat"
 python -m pip install --upgrade pip
-python -m pip install pyinstaller pillow
+python -m pip install -r requirements-build.txt
 if errorlevel 1 goto :failed
 
 python tools\make_icon.py
@@ -23,7 +23,7 @@ if errorlevel 1 goto :failed
 
 python -m PyInstaller --noconfirm --clean --onefile --windowed ^
   --name FALCON --icon "assets\falcon.ico" ^
-  --collect-submodules falcon_core ^
+  --collect-submodules falcon_core --collect-submodules watchdog ^
   falcon_desktop.py
 if errorlevel 1 goto :failed
 
