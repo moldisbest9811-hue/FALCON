@@ -1,6 +1,7 @@
 """Default read-only implementations and explicit placeholders for all shields."""
 from __future__ import annotations
 import os
+from .advanced import build_advanced_shields
 from .intelligence import assess
 from .network import summarize_connection_patterns
 from .persistence import collect_startup_entries
@@ -140,7 +141,8 @@ class IntrusionShield:
         return ShieldRunResult(self.shield, "completed", (finding,), "Read-only connection pattern summary completed.")
 
 def build_default_manager() -> ShieldManager:
-    implementations: dict[int, ShieldModule] = {
+    implementations: dict[int, ShieldModule] = build_advanced_shields()
+    implementations.update({
         1: ProcessShield(), 2: MemoryShield(), 3: KernelShield(),
         4: SystemIntegrityShield(), 5: PrivilegeShield(),
         11: NetworkInventoryShield(11, "firewall_profiles", "firewall_profile", "firewall profile"),
@@ -149,5 +151,5 @@ def build_default_manager() -> ShieldManager:
         14: IntrusionShield(),
         15: NetworkInventoryShield(15, "local_devices", "local_device", "cached local ARP neighbor"),
         20: PersistenceShield(), 21: BehaviorShield(), 28: BlackboxShield(),
-    }
+    })
     return ShieldManager([implementations.get(s.number, PlannedShield(s)) for s in SHIELDS])
