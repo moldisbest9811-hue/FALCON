@@ -4,8 +4,6 @@ from __future__ import annotations
 import time
 from typing import Callable
 
-import psutil
-
 from .events import JsonlEventStore, SecurityEvent
 from .windows import collect_process_inventory, build_process_ancestry
 
@@ -16,14 +14,19 @@ def monitor_processes(
     interval: float = 1.0,
     stop_after: float | None = None,
 ) -> None:
-    """Record newly observed PIDs and their bounded ancestry.
+    """Record processes created after startup, including bounded ancestry.
 
+    The first snapshot is a baseline and is not reported as new activity.
     Polling can miss short-lived processes. PID plus creation time is used as
     the observed identity so PID reuse does not silently merge two processes.
     """
     if interval <= 0:
         raise ValueError("interval must be greater than zero")
-    known: set[tuple[int, float | None]] = set()
+    initial = collect_process_inventory()
+    known = {
+        (item["pid"], item.get("create_time"))
+        for item in initial
+    }
     started = time.monotonic()
 
     def publish(event: SecurityEvent) -> None:
