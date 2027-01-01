@@ -31,7 +31,7 @@ def default_scan_roots() -> list[Path]:
     ]
 
 
-def _scan_roots(roots: Iterable[str | Path]) -> list[dict]:
+def _scan_roots(roots: Iterable[str | Path]) -> tuple[list[dict], int]:
     findings: list[dict] = []
     seen = 0
     for raw_root in roots:
@@ -47,7 +47,7 @@ def _scan_roots(roots: Iterable[str | Path]) -> list[dict]:
                 dirs[:] = []
             for filename in files:
                 if seen >= MAX_FILES:
-                    return findings
+                    return findings, seen
                 seen += 1
                 path = current_path / filename
                 try:
@@ -79,15 +79,15 @@ def _scan_roots(roots: Iterable[str | Path]) -> list[dict]:
                     })
                 except OSError:
                     continue
-    return findings
+    return findings, seen
 
 
 def quick_scan(roots: Iterable[str | Path] | None = None) -> dict:
     """Inspect a bounded set of common user-writable and Startup locations."""
     selected = list(roots) if roots is not None else default_scan_roots()
-    findings = _scan_roots(selected)
+    findings, files_reviewed = _scan_roots(selected)
     return {"scan_type": "quick", "roots_checked": [str(p) for p in selected],
-            "files_reviewed": min(MAX_FILES, sum(1 for p in selected if Path(p).is_dir())),
+            "files_reviewed": files_reviewed,
             "findings": findings, "read_only": True}
 
 
@@ -95,7 +95,7 @@ def smart_scan(roots: Iterable[str | Path] | None = None,
                process_rows: list[dict] | None = None) -> dict:
     """Run the bounded quick scan plus a metadata-only review of running processes."""
     selected = list(roots) if roots is not None else default_scan_roots()
-    findings = _scan_roots(selected)
+    findings, files_reviewed = _scan_roots(selected)
     if process_rows is None:
         process_rows = []
         for proc in psutil.process_iter(["pid", "name", "exe"]):
@@ -126,4 +126,4 @@ def smart_scan(roots: Iterable[str | Path] | None = None,
         except (OSError, TypeError, ValueError):
             continue
     return {"scan_type": "smart", "roots_checked": [str(p) for p in selected],
-            "processes_reviewed": checked, "findings": findings, "read_only": True}
+            "files_reviewed": files_reviewed, "processes_reviewed": checked, "findings": findings, "read_only": True}
