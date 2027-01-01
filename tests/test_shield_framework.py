@@ -2,6 +2,7 @@ from falcon_core.events import JsonlEventStore, SecurityEvent
 from falcon_core.network import parse_arp_table, summarize_connection_patterns
 from falcon_core.shield_framework import ShieldContext
 from falcon_core.shield_modules import build_default_manager
+from falcon_core.system import collect_process_memory
 
 def test_default_manager_registers_all_30_shields():
     manager = build_default_manager()
@@ -77,3 +78,29 @@ def test_network_shields_use_supplied_read_only_inventory():
     intrusion = manager.run(14, context)
     assert intrusion.execution_status == "completed"
     assert "not an intrusion verdict" in intrusion.findings[0].summary
+
+def test_memory_shield_uses_supplied_aggregate_without_inspecting_contents():
+    summary = {"process_count": 3, "inaccessible_process_count": 1, "total_rss_bytes": 1234, "processes": []}
+    result = build_default_manager().run(2, ShieldContext({"process_memory": summary}))
+    assert result.execution_status == "completed"
+    assert result.findings[0].details["total_rss_bytes"] == 1234
+    assert "contents were not inspected" in result.findings[0].summary
+
+def test_kernel_shield_uses_supplied_driver_inventory():
+    result = build_default_manager().run(3, ShieldContext({"kernel_drivers": [{"Name": "sample"}]}))
+    assert result.execution_status == "completed"
+    assert result.findings[0].details["driver_count"] == 1
+    assert "no kernel memory" in result.findings[0].summary
+
+def test_integrity_shield_reports_signature_status_counts_not_verdict():
+    rows = [{"Path": "C:\\Windows\\System32\\sample.dll", "Status": "Valid"}]
+    result = build_default_manager().run(4, ShieldContext({"system_file_signatures": rows}))
+    assert result.execution_status == "completed"
+    assert result.findings[0].details["signature_status_counts"] == {"Valid": 1}
+    assert "not a complete integrity verdict" in result.findings[0].summary
+
+def test_privilege_shield_reports_only_falcon_token_elevation():
+    result = build_default_manager().run(5, ShieldContext({"token_elevation": {"falcon_process_is_elevated": False}}))
+    assert result.execution_status == "completed"
+    assert result.findings[0].details["falcon_process_is_elevated"] is False
+    assert "does not inventory other users or processes" in result.findings[0].summary
