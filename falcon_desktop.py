@@ -7,6 +7,8 @@ import subprocess
 import sys
 import threading
 import time
+import tempfile
+from pathlib import Path as _PathAlias
 from collections import deque
 from pathlib import Path
 import tkinter as tk
@@ -212,6 +214,7 @@ class FalconDesktop:
                                            self._toggle_monitor)
         self.monitor_button.pack(fill="x", pady=5)
         self._button(actions, "OPEN LAB FOLDER", self._open_lab).pack(fill="x", pady=5)
+        self._button(actions, "⚡  RUN SAFE LAB DEMO", self._run_safe_demo).pack(fill="x", pady=5)
 
         cards = tk.Frame(self.content, bg=BG)
         cards.pack(fill="x", pady=14)
@@ -219,7 +222,7 @@ class FalconDesktop:
         for title, key, val, hint, accent in [
             ("Shield Modules", "shields", "30", "Registered in FALCON", CYAN),
             ("Last Check", "last", "Not run", "Run a fresh assessment", AMBER),
-            ("Live Events", "events", str(len(self.recent_events)), "Recorded this session", GREEN),
+            ("Live Events", "events", str(len(self.recent_events)), "Recent events in local log", GREEN),
             ("Monitoring", "monitor", "OFFLINE", "Lab folder + process telemetry", AMBER),
         ]:
             c = self._card(cards, title, val, hint, accent)
@@ -264,6 +267,8 @@ class FalconDesktop:
         wrap.pack(fill="both", expand=True)
         cols = ("number", "name", "domain", "status", "purpose")
         tree = ttk.Treeview(wrap, columns=cols, show="headings")
+        self.shield_tree = tree
+        tree.bind("<Double-1>", self._show_shield_details)
         widths = {"number": 55, "name": 205, "domain": 100, "status": 130, "purpose": 570}
         for col, title in zip(cols, ["ID", "SHIELD", "DOMAIN", "LATEST STATUS", "CAPABILITY / SCOPE"]):
             tree.heading(col, text=title)
@@ -290,7 +295,8 @@ class FalconDesktop:
         bar.pack(fill="x", pady=(0, 8))
         self._button(bar, "START MONITOR", self._start_monitor, True).pack(side="left", padx=(0, 8))
         self._button(bar, "STOP MONITOR", self._stop_monitor).pack(side="left", padx=(0, 8))
-        self._button(bar, "OPEN LAB FOLDER", self._open_lab).pack(side="left")
+        self._button(bar, "OPEN LAB FOLDER", self._open_lab).pack(side="left", padx=(0, 8))
+        self._button(bar, "RUN SAFE FILE DEMO", self._run_safe_demo, True).pack(side="left")
         self.activity_text = tk.Text(self.content, bg=PANEL, fg=TEXT, insertbackground=TEXT,
                                      relief="flat", font=("Consolas", 9), wrap="word",
                                      padx=14, pady=12, height=24)
@@ -364,19 +370,24 @@ class FalconDesktop:
                         message=f"Shield failed safely: {type(exc).__name__}")
             self.root.after(0, lambda: self._check_complete(results, data.get("collector_errors", {})))
         except Exception as exc:
-            self.root.after(0, lambda: self._check_failed(type(exc).__name__))
+            reason = type(exc).__name__
+            self.root.after(0, lambda reason=reason: self._check_failed(reason))
  
     def _check_complete(self, results, errors):
         self._checking = False
         self.last_results = results
         self.status_dot.config(text="●  CHECK COMPLETE", fg=GREEN)
-        self.card_values["last"].config(text=time.strftime("%H:%M:%S"))
+        if self.current_page == "Overview" and self.card_values["last"].winfo_exists():
+            self.card_values["last"].config(text=time.strftime("%H:%M:%S"))
         if self.current_page == "30 Shields":
             self._show_page("30 Shields")
         elif self.current_page == "Overview":
             self._render_shield_summary()
         completed = sum(1 for r in results.values() if r.execution_status == "completed")
-        self._notify(f"Security check complete: {completed}/30 modules returned results. {len(errors)} collector warning(s).")
+        warning_text = ", ".join(errors.keys()) if errors else "none"
+        self._notify(f"Check complete: {completed}/30 modules returned results.")
+        messagebox.showinfo("FALCON security check",
+            f"Completed modules: {completed}/30\\nCollector warnings: {len(errors)}\\n{warning_text}\\n\\nA completed inventory is not a guarantee that the device is clean.")
  
     def _check_failed(self, reason):
         self._checking = False
@@ -396,9 +407,11 @@ class FalconDesktop:
         self.monitor_thread = threading.Thread(target=self._process_loop, daemon=True)
         self.monitor_thread.start()
         self.running = True
-        self.monitor_button.config(text="■  STOP LIVE MONITORING")
+        if hasattr(self, "monitor_button") and self.monitor_button.winfo_exists():
+            self.monitor_button.config(text="■  STOP LIVE MONITORING")
         self.status_dot.config(text="●  LIVE MONITORING", fg=GREEN)
-        self.card_values["monitor"].config(text="ACTIVE")
+        if self.current_page == "Overview" and self.card_values["monitor"].winfo_exists():
+            self.card_values["monitor"].config(text="ACTIVE")
         self._notify("Monitoring started. File watch is restricted to the dedicated FALCON lab folder.")
  
     def _stop_monitor(self):
@@ -409,10 +422,11 @@ class FalconDesktop:
             self.file_monitor.stop()
             self.file_monitor = None
         self.running = False
-        if hasattr(self, "monitor_button"):
+        if hasattr(self, "monitor_button") and self.monitor_button.winfo_exists():
             self.monitor_button.config(text="◉  START LIVE MONITORING")
         self.status_dot.config(text="●  SYSTEM IDLE", fg=AMBER)
-        self.card_values["monitor"].config(text="OFFLINE")
+        if self.current_page == "Overview" and self.card_values["monitor"].winfo_exists():
+            self.card_values["monitor"].config(text="OFFLINE")
         self._notify("Live monitoring stopped.")
  
     def _process_loop(self):
@@ -447,7 +461,8 @@ class FalconDesktop:
                        "summary": event.summary, "details": event.details,
                        "timestamp": event.timestamp}
                 self.recent_events.append(row)
-                self.card_values["events"].config(text=str(len(self.recent_events)))
+                if self.current_page == "Overview" and self.card_values["events"].winfo_exists():
+                    self.card_values["events"].config(text=str(len(self.recent_events)))
                 if hasattr(self, "activity_text") and self.current_page == "Live Activity":
                     self._append_activity(row)
                 if event.event_type == "ransomware.suspected_activity":
@@ -464,6 +479,58 @@ class FalconDesktop:
         self.activity_text.insert("end", f"[{row.get('timestamp','')}] {row.get('summary','')}\n", tag)
         self.activity_text.see("end")
  
+
+    def _show_shield_details(self, event=None):
+        if not hasattr(self, "shield_tree"):
+            return
+        selected = self.shield_tree.selection()
+        if not selected:
+            return
+        values = self.shield_tree.item(selected[0], "values")
+        if not values:
+            return
+        number = int(values[0])
+        shield = self.manager.get(number).shield
+        result = self.last_results.get(number)
+        lines = [f"{shield.name}", "", shield.purpose, ""]
+        if result:
+            lines += [f"Latest status: {result.execution_status.upper()}",
+                      result.message or "No additional details."]
+            lines += [f"• {f.severity.upper()}: {f.summary}" for f in result.findings]
+        else:
+            lines += ["Latest status: NOT RUN", "Run a security check to collect current evidence."]
+        messagebox.showinfo(f"FALCON | {shield.name}", "\\n".join(lines))
+
+    def _run_safe_demo(self):
+        if not self.running:
+            messagebox.showwarning("Monitoring is off",
+                "Start live monitoring first so FALCON can observe the lab activity.")
+            return
+        if not messagebox.askyesno("Run harmless lab simulation",
+            "FALCON will create 20 small disposable text files inside its own lab folder, modify them, then remove only that temporary test folder.\\n\\nNo encryption, malware, network activity, or personal files are involved. Continue?"):
+            return
+        threading.Thread(target=self._safe_demo_worker, daemon=True).start()
+        self._notify("Safe lab simulation running...")
+
+    def _safe_demo_worker(self):
+        try:
+            with tempfile.TemporaryDirectory(prefix="falcon_demo_", dir=str(self.lab_dir)) as temp:
+                folder = Path(temp)
+                for index in range(20):
+                    target = folder / f"sample_{index:02d}.txt"
+                    target.write_text("FALCON harmless lab fixture\\n", encoding="utf-8")
+                    target.write_text("FALCON harmless modified fixture\\n", encoding="utf-8")
+                    time.sleep(0.04)
+            event = SecurityEvent("lab.simulation_complete", "lab_simulator",
+                "Harmless file-activity simulation completed; only generated temporary files were removed.", {})
+            self.store.append(event)
+            self.events.put(event)
+        except Exception as exc:
+            event = SecurityEvent("lab.simulation_error", "lab_simulator",
+                f"Harmless lab simulation failed ({type(exc).__name__}).", {})
+            self.store.append(event)
+            self.events.put(event)
+
     def _load_existing_events(self):
         try:
             for row in self.store.read_all()[-300:]:
