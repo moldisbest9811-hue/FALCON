@@ -42,7 +42,7 @@ SHIELDS: tuple[Shield, ...] = (
     Shield(17, "Authentication Shield", "identity", "Analyze Windows authentication and logon events."),
     Shield(18, "Session Shield", "identity", "Monitor unexpected local and remote session activity."),
     Shield(19, "Escalation Shield", "identity", "Correlate privilege changes with process and account activity."),
-    Shield(20, "Persistence Shield", "identity", "Audit startup entries, services, and scheduled tasks."),
+    Shield(20, "Persistence Shield", "identity", "Audit startup entries, services, and scheduled tasks.", ShieldStatus.PARTIAL),
     Shield(21, "Behavior Shield", "behavior", "Build explainable baselines and detect unusual behavior.", ShieldStatus.PARTIAL),
     Shield(22, "Zero-Day Shield", "behavior", "Identify suspicious behavior without relying solely on signatures."),
     Shield(23, "Exploit Shield", "behavior", "Correlate supported exploit and mitigation signals."),
