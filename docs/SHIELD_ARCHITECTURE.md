@@ -54,3 +54,8 @@ DNS cache, process metadata, and driver paths can be sensitive. Keep reports and
 - Unknown signals are not silently classified as malicious.
 - High-impact response requires explicit human approval, audit trails, and rollback.
 - Test only on systems and networks you own or administer.
+
+
+### Windows audit telemetry
+
+FALCON can query a bounded, recent window of Windows Security and Remote Desktop session event metadata. It retains event IDs, timestamps, log names, and logon type only; it does not retain event messages, usernames, command lines, or credential material. Collection depends on Windows audit policy, event-log availability, and the current account's permissions. Missing or inaccessible logs produce `needs_input`/collector warnings rather than a clean security verdict.
