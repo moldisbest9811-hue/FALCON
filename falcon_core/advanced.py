@@ -197,7 +197,7 @@ def _exploit(data):
 
 def _lateral(data):
     connections = data["network_connections"]
-    auth = data.get("authentication_events", [])
+    auth = data.get("authentication_events") or []
     remote_logons = [e for e in auth if _event_id(e) == 4624 and
                      str(e.get("logon_type", "")) in {"3", "10"}]
     remote_ports = {445, 3389, 5985, 5986}
